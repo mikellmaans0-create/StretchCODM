@@ -1,0 +1,56 @@
+
+name: Build StretchCODM APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Prepare HTML project
+        run: |
+          if [ ! -f index.html ]; then
+            echo "ERROR: index.html is missing from the repository"
+            exit 1
+          fi
+          mkdir -p www
+          rsync -av --exclude=www --exclude=android --exclude=.git --exclude=.github ./ www/
+
+      - name: Create Android project
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init StretchCODM com.stretchcodm.app --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StretchCODM-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
